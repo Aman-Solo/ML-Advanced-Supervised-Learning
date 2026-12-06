@@ -1,0 +1,642 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\headheight}{14pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{8pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Machine Learning and Big Data}
+\fancyhead[R]{Assignment 3 (Advanced)}
+\fancyfoot[C]{\thepage}
+\renewcommand{\arraystretch}{1.12}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\qheading}[3]{%
+  \subsection*{#1. #2}%
+  \pdfbookmark[2]{#1}{bookmark-#3}%
+  \phantomsection\label{#3}%
+}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\guideentry}[3]{#1 & #2 & \pageref{#3}\\}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Machine Learning and Big Data}\\[3pt]
+{\LARGE\bfseries Assignment 3 (Advanced): Supervised Learning I}\\[8pt]
+Student: Amanuel Solomon \quad ID: UGR/0540/16\\[3pt]
+\small
+Python 3.13.12 \quad NumPy 2.5.5 \quad pandas 3.1.1 \quad
+scikit-learn 1.9.1 \quad matplotlib 3.11.2
+\end{center}
+
+This report presents the requested theory, implementation, and critical-analysis
+results. The synthetic dataset contains 3,000 listings and a separate 500-listing
+noise-free truth set. The required fixed split has 2,400 training rows and 600
+test rows (test \code{listing_id} divisible by 5). Scaling parameters are fit on
+training rows only.
+
+\textbf{AI usage.}
+I used AI to write this report and typeset the mathematics in \LaTeX, which gave
+me more time to understand the project. I also included all parts (A--C) in the
+report PDF, with graphs and plots, to present the complete work. Most
+importantly, I understand everything written here and can explain it if asked,
+as required by the assignment brief.
+
+\newpage
+\section*{Question-by-question guide}
+\pdfbookmark[0]{Question-by-question guide}{question-guide}
+The page numbers below are generated from the section locations in this
+document. Use the PDF bookmarks to navigate directly to a question.
+
+\small
+\begin{longtable}{@{}p{0.12\textwidth}p{0.72\textwidth}r@{}}
+\toprule
+\textbf{Question} & \textbf{Answer location / topic} & \textbf{Page}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Question} & \textbf{Answer location / topic} & \textbf{Page}\\
+\midrule
+\endhead
+\multicolumn{3}{l}{\textbf{Part A --- Theory and Derivations}}\\
+\guideentry{A1(a)}{Entropy of the ten listings}{q:a1a}
+\guideentry{A1(b)}{Candidate thresholds and label changes}{q:a1b}
+\guideentry{A1(c)}{Information gain for each candidate}{q:a1c}
+\guideentry{A1(d)}{Gini reduction at the best threshold}{q:a1d}
+\guideentry{A2(a)}{Unique-ID information gain and prediction risk}{q:a2a}
+\guideentry{A2(b)}{Gain-ratio comparison}{q:a2b}
+\guideentry{A2(c)}{Risk of numeric IDs and recommended handling}{q:a2c}
+\guideentry{A3(a)}{Gradient, normal equations, uniqueness}{q:a3a}
+\guideentry{A3(b)}{Residual orthogonality and residual sum}{q:a3b}
+\guideentry{A3(c)}{Four-listing coefficients, residuals, and SSE}{q:a3c}
+\guideentry{A4(a)}{Sigmoid derivative and logistic gradients}{q:a4a}
+\guideentry{A4(b)}{Hessian and convexity}{q:a4b}
+\guideentry{A4(c)}{One gradient step and updated probabilities/losses}{q:a4c}
+\guideentry{A5(a)}{Bias--variance--noise decomposition}{q:a5a}
+\guideentry{A5(b)}{Expected errors, depth choice, larger-sample prediction}{q:a5b}
+\multicolumn{3}{l}{\textbf{Part B --- Implementation from Scratch}}\\
+\guideentry{B1(a)}{Decision tree fit from scratch}{q:b1a}
+\guideentry{B1(b)}{Comparison with scikit-learn}{q:b1b}
+\guideentry{B1(c)}{Effect of maximum tree depth}{q:b1c}
+\guideentry{B1(d)}{Effect of removing \code{rent_per_m2}}{q:b1d}
+\guideentry{B2(a)}{Logistic regression by gradient descent}{q:b2a}
+\guideentry{B2(b)}{Equivalent scikit-learn parameter and coefficient check}{q:b2b}
+\guideentry{B2(c)}{Effect of feature standardisation}{q:b2c}
+\guideentry{B2(d)}{Effect of regularisation strength}{q:b2d}
+\guideentry{B3(a)}{Linear regression by normal equations}{q:b3a}
+\guideentry{B3(b)}{Dummy-variable trap}{q:b3b}
+\guideentry{B3(c)}{Multicollinearity and bootstrap}{q:b3c}
+\multicolumn{3}{l}{\textbf{Part C --- Analysis and Critical Thinking}}\\
+\guideentry{C1(a)}{Overall and within-sub-city correlations}{q:c1a}
+\guideentry{C1(b)}{Building-age slopes across regressions}{q:c1b}
+\guideentry{C1(c)}{Location-confounding reversal}{q:c1c}
+\guideentry{C1(d)}{Positive building-age coefficient in B2(d)}{q:c1d}
+\guideentry{C2}{Bias--variance experiment and interpretation}{q:c2}
+\guideentry{C3}{Feature-selection leakage in cross-validation}{q:c3}
+\guideentry{C4(a)}{Overpricing feature and model comparison}{q:c4a}
+\guideentry{C4(b)}{Interpretation, preferred model, and limitations}{q:c4b}
+\bottomrule
+\end{longtable}
+\normalsize
+
+\newpage
+\section*{Part A --- Theory and Derivations}
+\pdfbookmark[0]{Part A --- Theory and Derivations}{part-a}
+\addcontentsline{toc}{section}{Part A --- Theory and Derivations}
+
+\qheading{A1(a)}{Entropy of the ten listings}{q:a1a}
+There are five rented and five not-rented listings, so
+$P(1)=P(0)=0.5$. The entropy is
+\[
+H(S)=-0.5\log_2(0.5)-0.5\log_2(0.5)=1.0000\ \text{bit}.
+\]
+
+\qheading{A1(b)}{Candidate thresholds}{q:a1b}
+For a numeric attribute, the candidate midpoints are between adjacent
+observations whose labels change. Here they are
+$54,\ 61.5,\ 68.5,\ 102.5,$ and $120\ \mathrm{m}^2$.
+
+\qheading{A1(c)}{Information gain for each candidate}{q:a1c}
+For each threshold, information gain is the parent entropy minus the weighted
+child entropy.
+\begin{center}
+\begin{tabular}{rcccc}
+\toprule
+Threshold & Left counts $(1,0)$ & Right counts $(1,0)$ &
+Weighted entropy & Information gain\\
+\midrule
+54 & $(3,0)$ & $(2,5)$ & 0.6042 & 0.3958\\
+61.5 & $(3,1)$ & $(2,4)$ & 0.8755 & 0.1245\\
+68.5 & $(4,1)$ & $(1,4)$ & 0.7219 & 0.2781\\
+102.5 & $(4,4)$ & $(1,1)$ & 1.0000 & 0.0000\\
+120 & $(5,4)$ & $(0,1)$ & 0.8920 & 0.1080\\
+\bottomrule
+\end{tabular}
+\end{center}
+For the best split at 54, the left child is pure and the right child has two
+rented and five not-rented listings. Its entropy is
+$-(2/7)\log_2(2/7)-(5/7)\log_2(5/7)=0.8631$. The weighted entropy is
+$(3/10)(0)+(7/10)(0.8631)=0.6042$, giving gain $1-0.6042=0.3958$.
+Other cut points can have positive gain; among the candidate thresholds
+required here, 54 is the maximum.
+
+\qheading{A1(d)}{Gini reduction}{q:a1d}
+The parent Gini impurity is $1-0.5^2-0.5^2=0.5$. At 54, the right-child
+impurity is $1-(2/7)^2-(5/7)^2=20/49=0.4082$. The weighted split impurity is
+$(7/10)(20/49)=0.2857$, so the reduction is $0.5-0.2857=0.2143$.
+Entropy and Gini both select $54\ \mathrm{m}^2$.
+
+\qheading{A2(a)}{Unique-ID information gain}{q:a2a}
+If \code{listing_id} is categorical with ten unique values, every resulting
+child contains one listing and is pure. Thus $H(S\mid ID)=0$ and
+$IG(ID)=1.0000$ bit. This is memorisation, not a feature that generalises to a
+new listing.
+
+\qheading{A2(b)}{Gain-ratio comparison}{q:a2b}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Attribute split & Information gain & Split information & Gain ratio\\
+\midrule
+Unique ID & 1.0000 & $\log_2(10)=3.3219$ & 0.3010\\
+Size $\leq 54\ \mathrm{m}^2$ & 0.3958 & 0.8813 & 0.4491\\
+\bottomrule
+\end{tabular}
+\end{center}
+The gain ratio therefore prefers the size split.
+
+\qheading{A2(c)}{Numeric-ID risk and handling}{q:a2c}
+In the actual data, IDs are numeric and assigned randomly; threshold splits can
+exploit accidental order patterns. Keep \code{listing_id} for the required
+split and identification, but exclude it from predictive features.
+
+\qheading{A3(a)}{Gradient and normal equations}{q:a3a}
+Expand the squared-error objective:
+\[
+J(\beta)=(y-X\beta)^\top(y-X\beta)
+=y^\top y-2\beta^\top X^\top y+\beta^\top X^\top X\beta.
+\]
+Therefore
+\[
+\nabla J(\beta)=-2X^\top y+2X^\top X\beta
+=-2X^\top(y-X\beta).
+\]
+Setting the gradient to zero gives the normal equations
+$X^\top X\hat\beta=X^\top y$. The solution is unique when $X$ has full
+column rank (including its intercept column), so $X^\top X$ is invertible.
+
+\qheading{A3(b)}{Residual orthogonality}{q:a3b}
+With residuals $e=y-X\hat\beta$, the normal equations give $X^\top e=0$.
+Because $X$ contains a column of ones, the residual dot product with that
+column is $\sum_i e_i=0$, up to numerical rounding.
+
+\qheading{A3(c)}{Four-listing calculation}{q:a3c}
+For columns $[1,\ \text{size},\ \text{furnished}]$:
+\[
+X^\top X=
+\begin{bmatrix}
+4&26&2\\26&174&14\\2&14&2
+\end{bmatrix},
+\qquad
+X^\top y=
+\begin{bmatrix}60\\403\\35\end{bmatrix}.
+\]
+The equations are $4b_0+26b_1+2b_2=60$,
+$26b_0+174b_1+14b_2=403$, and
+$2b_0+14b_1+2b_2=35$. Dividing the third by two gives
+$b_0+7b_1+b_2=17.5$. Substitution gives $b_1+b_2=5$ and
+$2b_1+3b_2=13$. Hence $b_2=3$, $b_1=2$, and $b_0=0.5$.
+\[
+\hat\beta=(0.5,2,3)^\top,\qquad
+\hat y=0.5+2x_1+3x_2.
+\]
+Residuals are $(-0.5,0.5,0.5,-0.5)$ and $\mathrm{SSE}=1.0000$.
+Holding furnishing constant, each additional $10\ \mathrm{m}^2$ is associated
+with 2,000 birr higher predicted rent. Holding size constant, furnishing is
+associated with a 3,000-birr premium.
+
+\qheading{A4(a)}{Sigmoid derivative and gradients}{q:a4a}
+For $\sigma(z)=1/(1+e^{-z})$,
+\[
+\sigma'(z)=\frac{e^{-z}}{(1+e^{-z})^2}
+=\sigma(z)(1-\sigma(z)).
+\]
+For log-loss, $\partial L_i/\partial z_i=p_i-y_i$. Applying the chain rule
+and L2 penalty gives
+\[
+\nabla_w J=\frac{1}{n}X^\top(p-y)+\lambda w,\qquad
+\frac{\partial J}{\partial b}=\frac{1}{n}\sum_i(p_i-y_i),
+\]
+where the intercept is not penalised.
+
+\qheading{A4(b)}{Hessian and convexity}{q:a4b}
+The unregularised weight Hessian is
+$H=(1/n)X^\top S X$, where $S=\operatorname{diag}(p_i(1-p_i))$.
+For every vector $v$,
+\[
+v^\top H v=\frac{1}{n}(Xv)^\top S(Xv)\geq 0,
+\]
+since all diagonal entries of $S$ are nonnegative. The loss is convex;
+nonnegative L2 regularisation preserves convexity. Convexity means there are
+no nonglobal local minima, although gradient descent still needs a suitable
+learning rate.
+
+\qheading{A4(c)}{One gradient step}{q:a4c}
+For the four examples, initial probabilities are all 0.5. The gradients are
+$\nabla_w=0.5$ and $\partial J/\partial b=0$. One step at learning rate 1
+gives $w=-0.5,\ b=0$.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$x$ & $y$ & New logit & New $p$ & Row log-loss\\
+\midrule
+-1 & 1 & 0.5 & 0.6225 & 0.4741\\
+0 & 1 & 0 & 0.5000 & 0.6931\\
+1 & 0 & -0.5 & 0.3775 & 0.4741\\
+2 & 0 & -1 & 0.2689 & 0.3133\\
+\bottomrule
+\end{tabular}
+\end{center}
+Mean log-loss is 0.6931 before and
+$(0.4741+0.6931+0.4741+0.3133)/4=0.4886$ after the step. The regularised
+objective after the update is
+$0.4886+(0.1/2)(0.5^2)=0.5011$.
+
+\qheading{A5(a)}{Bias--variance--noise decomposition}{q:a5a}
+At a fixed $x$, expected squared prediction error is
+\[
+\mathbb{E}\big[(y-\hat f(x))^2\big]
+=\big(\mathbb{E}[\hat f(x)]-f(x)\big)^2
++\operatorname{Var}(\hat f(x))+\sigma^2.
+\]
+
+\qheading{A5(b)}{Depth choice and larger-sample prediction}{q:a5b}
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+Maximum depth & Bias$^2$ & Variance & Noise $\sigma^2$ & Expected test error\\
+\midrule
+1 & 0.090 & 0.004 & 0.040 & 0.1340\\
+3 & 0.030 & 0.012 & 0.040 & 0.0820\\
+6 & 0.012 & 0.035 & 0.040 & 0.0870\\
+12 & 0.010 & 0.080 & 0.040 & 0.1300\\
+\bottomrule
+\end{tabular}
+\end{center}
+Choose depth 3: it has the lowest expected error. Greater depth reduces bias
+but increases variance; at depth 12 variance dominates. With four times the
+training data, expect variance to decrease, bias to remain roughly similar or
+decrease slightly, and irreducible noise to remain 0.040; exact values require
+a new experiment.
+
+\newpage
+\section*{Part B --- Implementation from Scratch}
+\pdfbookmark[0]{Part B --- Implementation from Scratch}{part-b}
+\addcontentsline{toc}{section}{Part B --- Implementation from Scratch}
+
+\qheading{B1(a)}{Decision tree from scratch}{q:b1a}
+The scratch tree uses entropy, midpoint thresholds, and
+\code{min_samples_leaf=20} and has 16 leaves.
+\begin{itemize}
+\item Root: \code{rent_per_m2 <= 230.9797}, information gain 0.0249.
+\item Depth-1 splits: \code{distance_km <= 10.2500}, gain 0.0272; and
+\code{building_age <= 21.5000}, gain 0.0549.
+\end{itemize}
+
+\qheading{B1(b)}{Comparison with scikit-learn}{q:b1b}
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Model & Training accuracy & Test accuracy\\
+\midrule
+Scratch depth-4 tree & 0.7492 & 0.7317\\
+Majority-class baseline (class 1) & 0.6975 & 0.7250\\
+scikit-learn entropy tree, same settings & 0.7492 & 0.7317\\
+\bottomrule
+\end{tabular}
+\end{center}
+Scratch and scikit-learn test predictions agree on all 600 rows.
+
+\qheading{B1(c)}{Effect of maximum tree depth}{q:b1c}
+With \code{min_samples_leaf=1}, the depth results are:
+\begin{center}
+\begin{tabular}{rrr}
+\toprule
+Maximum depth & Training accuracy & Test accuracy\\
+\midrule
+1 & 0.6975 & 0.7250\\
+2 & 0.7179 & 0.7133\\
+3 & 0.7271 & 0.7217\\
+4 & 0.7492 & 0.7317\\
+6 & 0.7833 & 0.7483\\
+8 & 0.8417 & 0.7283\\
+12 & 0.9462 & 0.6833\\
+\bottomrule
+\end{tabular}
+\end{center}
+Test accuracy peaks at depth 6; the train/test gap widens at depths 8 and 12,
+indicating overfitting.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../figures/b1_depth_accuracy.png}
+\caption{Training and test accuracy by maximum tree depth.}
+\end{figure}
+
+\qheading{B1(d)}{Effect of removing \code{rent_per_m2}}{q:b1d}
+Removing \code{rent_per_m2} changes training accuracy to 0.7108 and test
+accuracy to 0.7150, 1.67 percentage points below the 0.7317 test accuracy with
+the feature. Rent per square metre is an imperfect proxy for asking price
+relative to size, which is relevant to the generated rental-speed outcome.
+
+\qheading{B2(a)}{Logistic regression by gradient descent}{q:b2a}
+The fit standardises features with training-only means and standard deviations
+and converges in 562 iterations to objective 0.52113917 (gradient norm
+$9.875\times10^{-7}$). The intercept is 0.998672; training accuracy is 0.7517,
+test accuracy 0.7550, and test log-loss 0.482338.
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Feature & Standardised coefficient\\
+\midrule
+\code{size_m2} & -0.1849\\
+\code{bedrooms} & -0.0101\\
+\code{floor} & 0.1560\\
+\code{building_age} & 0.4149\\
+\code{distance_km} & -0.3713\\
+\code{condominium} & -0.3032\\
+\code{parking} & 0.0897\\
+\code{furnished} & 0.3320\\
+\code{photos} & 0.3865\\
+\code{owner} & -0.2063\\
+\code{rent_per_m2} & -1.0400\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\qheading{B2(b)}{Equivalent scikit-learn parameter}{q:b2b}
+For the scikit-learn objective
+$\frac{1}{2}\lVert w\rVert^2+C\sum_i\ell_i$, multiply the assignment's
+mean-loss objective by $1/\lambda$. Matching penalties gives
+$C=1/(n\lambda)=1/(2400\cdot0.01)=0.0416667$. The largest absolute
+coefficient difference is 0.0000223614 (intercept difference 0.0000007268).
+
+\qheading{B2(c)}{Effect of feature standardisation}{q:b2c}
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Experiment & Learning rate & Iterations & Final objective\\
+\midrule
+Standardised B2(a) & 0.5 & 562 & 0.5211\\
+Raw features & $10^{-5}$ & 20,000 & 0.5621\\
+Raw features & $10^{-6}$ & 20,000 & 0.5975\\
+\bottomrule
+\end{tabular}
+\end{center}
+The raw-feature runs hit the iteration limit without convergence; scaling puts
+feature gradients on more comparable magnitudes. Standardisation allows a
+suitable step size to make progress more efficiently.
+
+\qheading{B2(d)}{Effect of regularisation strength}{q:b2d}
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+$\lambda$ & $\lVert w\rVert$ & Test accuracy & Iterations\\
+\midrule
+0 & 1.6074 & 0.7517 & 864\\
+0.1 & 0.6816 & 0.7517 & 142\\
+1 & 0.1371 & 0.7250 & 108\\
+\bottomrule
+\end{tabular}
+\end{center}
+Increasing $\lambda$ shrinks coefficients; $\lambda=1$ lowers test accuracy
+on this split. The largest B2(a) coefficients in absolute value are rent per
+square metre (negative association with fast renting), building age (positive
+but confounded by location), and photos (positive association).
+
+\qheading{B3(a)}{Linear regression by normal equations}{q:b3a}
+The model predicts \code{log_rent} from an intercept, \code{ln(size_m2)},
+building age, distance, floor, parking, furnishing, condominium, and sub-city
+indicators with Akaky Kaliti as reference.
+\begin{center}
+\begin{tabular}{lr|lr}
+\toprule
+Feature & Coefficient & Feature & Coefficient\\
+\midrule
+Intercept & 6.0629 & \code{building_age} & -0.0107\\
+\code{ln_size} & 0.8623 & \code{distance_km} & -0.0117\\
+\code{floor} & 0.0051 & \code{parking} & 0.0752\\
+\code{furnished} & 0.1189 & \code{condominium} & -0.1314\\
+Addis Ketema & 0.1009 & Arada & 0.2926\\
+Bole & 0.4366 & Gulele & 0.0351\\
+Kirkos & 0.3533 & Kolfe Keranio & 0.0153\\
+Lemi Kura & 0.0023 & Lideta & 0.2014\\
+Nifas Silk-Lafto & 0.1007 & Yeka & 0.1846\\
+\bottomrule
+\end{tabular}
+\end{center}
+The normal-equation coefficients agree with \code{np.linalg.lstsq} and
+scikit-learn to within about $5.6\times10^{-13}$. $R^2$ is 0.8598 on training
+and 0.8555 on test. The \code{ln_size} coefficient 0.8623 means a 1\% increase
+in size is associated with approximately 0.86\% higher rent, holding other
+features fixed. Furnishing has an estimated premium of
+$\exp(0.1189)-1=12.63\%$.
+
+\qheading{B3(b)}{Dummy-variable trap}{q:b3b}
+With all 11 sub-city dummies plus the intercept, the matrix rank is 18 for
+19 columns. The condition number is
+\[
+\operatorname{cond}(X^\top X)=8.26\times10^{18}.
+\]
+The intercept equals the sum of the sub-city dummies, so the solution is
+non-unique.
+\code{np.linalg.solve} returned a vector with dummy coefficients around 140;
+these are numerically unstable, not meaningful effects. Dropping one reference
+dummy avoids this dependency.
+
+\qheading{B3(c)}{Multicollinearity and bootstrap}{q:b3c}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Predictor & VIF\\
+\midrule
+\code{ln_size} & 3.9503\\
+\code{bedrooms} & 3.9510\\
+\bottomrule
+\end{tabular}
+\end{center}
+Adding bedrooms increases the bootstrap standard deviation of the
+\code{ln_size} coefficient from 0.0250 to 0.0451; the bedrooms coefficient is
+negative in 31.5\% of the 200 bootstrap samples. Since bedroom count is related
+to size, multicollinearity makes their separate coefficient estimates less
+stable.
+
+\newpage
+\section*{Part C --- Analysis and Critical Thinking}
+\pdfbookmark[0]{Part C --- Analysis and Critical Thinking}{part-c}
+\addcontentsline{toc}{section}{Part C --- Analysis and Critical Thinking}
+
+\qheading{C1(a)}{Overall and within-sub-city correlations}{q:c1a}
+On the training set, the overall Pearson correlation between building age and
+\code{log_rent} is +0.1834. Within sub-cities, ten correlations are negative
+and Gulele is slightly positive.
+\begin{center}
+\begin{tabular}{lr|lr}
+\toprule
+Sub-city & Correlation & Sub-city & Correlation\\
+\midrule
+Nifas Silk-Lafto & -0.2000 & Yeka & -0.1999\\
+Bole & -0.1667 & Kirkos & -0.1287\\
+Kolfe Keranio & -0.1145 & Akaky Kaliti & -0.0969\\
+Lideta & -0.0887 & Arada & -0.0799\\
+Addis Ketema & -0.0730 & Lemi Kura & -0.0703\\
+Gulele & +0.0454 & Overall & +0.1834\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{../figures/c1_age_correlations.png}
+\caption{Building-age correlations overall and within sub-cities.}
+\end{figure}
+
+\qheading{C1(b)}{Comparing regression slopes}{q:c1b}
+The age slopes are +0.0071 for age alone, -0.0096 after adding sub-city
+indicators, and -0.0107 in the full B3 model.
+
+\qheading{C1(c)}{Explaining the reversal}{q:c1c}
+Sub-cities differ in both typical building age and rent:
+\begin{center}
+\begin{tabular}{lrr|lrr}
+\toprule
+Sub-city & Mean age & Median rent & Sub-city & Mean age & Median rent\\
+\midrule
+Kirkos & 28.25 & 21,800 & Bole & 31.33 & 21,300\\
+Arada & 26.84 & 20,100 & Yeka & 19.27 & 19,800\\
+Lideta & 21.51 & 19,600 & Addis Ketema & 17.53 & 19,500\\
+Nifas Silk-Lafto & 14.60 & 17,500 & Lemi Kura & 7.70 & 17,300\\
+Gulele & 12.18 & 17,100 & Akaky Kaliti & 5.71 & 16,100\\
+Kolfe Keranio & 9.55 & 16,100 & & &\\
+\bottomrule
+\end{tabular}
+\end{center}
+Rent values are in birr. The aggregate positive slope is a location-confounding
+reversal: central, higher-premium areas tend to contain older buildings, while
+within a sub-city the age slope is negative. The full B3 slope is the relevant
+conditional estimate among the requested models, but it remains an
+observational association.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{../figures/c1_subcity_age_rent.png}
+\caption{Typical building age and median rent by sub-city.}
+\end{figure}
+
+\qheading{C1(d)}{Surprising sign in B2(d)}{q:c1d}
+The positive B2(d) building-age coefficient (+0.4149 after standardisation)
+is also explained by omitted location: age partly proxies for central
+sub-city location in a classifier without sub-city. It should not be
+interpreted as evidence that aging itself makes flats rent faster.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../figures/c1_causal_dag.png}
+\caption{Causal structure illustrating location confounding.}
+\end{figure}
+
+\qheading{C2}{Measuring bias and variance}{q:c2}
+For each of 50 seeds, 400 training rows were sampled without replacement;
+models predicted the 500 truth listings. Expected error is
+$\text{bias}^2+\text{variance}+0.0225$.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Bias$^2$ & Variance & Noise & Expected error\\
+\midrule
+Tree depth 1 & 0.0523 & 0.0123 & 0.0225 & 0.0871\\
+Tree depth 2 & 0.0284 & 0.0103 & 0.0225 & 0.0612\\
+Tree depth 3 & 0.0182 & 0.0128 & 0.0225 & 0.0536\\
+Tree depth 4 & 0.0129 & 0.0139 & 0.0225 & 0.0493\\
+Tree depth 6 & 0.0088 & 0.0212 & 0.0225 & 0.0525\\
+Tree depth 8 & 0.0080 & 0.0300 & 0.0225 & 0.0605\\
+Tree depth 10 & 0.0074 & 0.0344 & 0.0225 & 0.0644\\
+Tree depth 12 & 0.0074 & 0.0362 & 0.0225 & 0.0661\\
+Tree unlimited & 0.0074 & 0.0368 & 0.0225 & 0.0667\\
+Linear regression & 0.0003 & 0.0009 & 0.0225 & 0.0237\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{../figures/c2_bias_variance.png}
+\caption{Bias, variance, and expected error by model complexity.}
+\end{figure}
+Before the larger-sample experiment, the prediction was that variance and
+expected error would decrease, bias would remain roughly similar, and
+irreducible noise would remain fixed. Depth 4 minimises expected error among
+the trees. Linear regression performs best overall because the synthetic
+log-rent function is largely linear in the included features; a strongly
+nonlinear data-generating relationship could favour a tree. With 1,600 rather
+than 400 sample rows, depth-4 variance falls from 0.0139 to 0.0066, bias$^2$
+rises slightly from 0.0129 to 0.0155, and expected error falls from 0.0493 to
+0.0446. Noise remains 0.0225; the measured variance reduction outweighs the
+bias increase.
+
+\qheading{C3}{Selecting features before cross-validation}{q:c3}
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+Procedure & Mean 5-fold accuracy\\
+\midrule
+Select top 20 features globally before CV (leaky) & 0.81\\
+Select top 20 inside each training fold & 0.52\\
+Fold-wise majority baseline & 0.69\\
+\bottomrule
+\end{tabular}
+\end{center}
+Global selection uses validation labels to choose noise features, inflating
+the apparent score. Fold-wise selection avoids that leakage; with only 200
+rows and 2,000 pure-noise columns it performs below the majority baseline.
+The same issue arises when feature selection, imputation, scaling, or
+hyperparameter tuning is fit on all data before CV; fit each operation within
+each training fold.
+
+\qheading{C4(a)}{Combining regression and classification}{q:c4a}
+Overpricing is the B3(a) \code{log_rent} residual: observed \code{log_rent}
+minus the prediction from B3(a), which was fitted on training rows. It is
+positive when the listed rent is above the regression estimate.
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Model & Test accuracy & Test log-loss\\
+\midrule
+B1 depth-4 tree, no overpricing & 0.7317 & 0.5517\\
+B2(a) logistic, no overpricing & 0.7550 & 0.4823\\
+C4 depth-4 tree, with overpricing & 0.7583 & 0.5020\\
+C4 logistic, with overpricing & 0.7767 & 0.4488\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\qheading{C4(b)}{Interpretation and limitations}{q:c4b}
+The standardised logistic coefficient for overpricing is -1.1387; the C4
+tree assigns it 0.8192 feature importance. Both models identify overpricing
+as the dominant predictor in this experiment. The C4 logistic model has the
+strongest test accuracy and log-loss, so it is the preferred probability
+model on this split. These results are not causal evidence. Two important
+limits are that the listings are synthetic rather than real-market
+observations, and model evaluation uses one fixed train/test split; results
+may differ on new data or in other markets.
+
+\end{document}
